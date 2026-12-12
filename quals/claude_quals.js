@@ -108,6 +108,12 @@ const QUAL_ROUTES = {
     contentType: 'application/json',
     body: fs.readFileSync(path.join(REPO, 'automon/data/testroad0.bb')),
   },
+  // Beeminder accepting a submitted graph matrix (the client only looks
+  // for an error field in the answer)
+  '/submitroad/testroad0': {
+    contentType: 'application/json',
+    body: '{}',
+  },
   // What a dead session actually serves: the XHR gets 302ed to the login
   // page, so the goal-JSON request comes back as an HTML document
   '/getgoaljson/htmlgoal': {
@@ -3059,6 +3065,35 @@ assert(br.AGGR.muflat([4,0])         === 4, 'aggday muflat single nonzero')
       assert(rows.join(' | ') ===
              '2026-01-01 → 0 | 2026-06-01 → 0.33 | 2026-12-31 → 33.33',
         `${name}: progress rows show shn'd values ` + JSON.stringify(rows))
+    })
+
+  // [SUBLBL] Replicata: load the editor in edit mode, dial in a valid
+  // edit, and hit Submit; the server accepts it. Expectata: once the
+  // submission has gone through (the goal reloads, emptying the undo
+  // buffer), the Submit button is labeled the way it was before the
+  // click. Resultata (pre-fix): it came back relabeled "Submit Changes"
+  // -- what the markup called it until 2020 -- and stayed that way until
+  // the next page load.
+  await runQual(browser, port, 'submitlabel', GRAPHEDITOR_PATH + '#edit',
+    async (page, name) => {
+      await page.evaluate(() => editor.commitTo(2 / 604800))
+      const before = await page.evaluate(() => ({
+        label: submitButton.textContent,
+        disabled: submitButton.disabled,
+      }))
+      assert(!before.disabled,
+        `${name}: a valid pending edit enables Submit ` +
+        JSON.stringify(before))
+      await page.click('#submit')
+      const submitted = await page.waitForFunction(() =>
+        editor.undoBufferState().undo === 0 &&
+        !document.body.classList.contains('goalloading'), {timeout: 10000})
+        .then(() => true).catch(() => false)
+      assert(submitted, `${name}: the accepted submission reloads the goal`)
+      const after = await page.evaluate(() => submitButton.textContent)
+      assert(after === before.label,
+        `${name}: Submit keeps its label across a submission ` +
+        JSON.stringify({before: before.label, after}))
     })
 
   // Replicata: land on /username/goalname (the server hands the client

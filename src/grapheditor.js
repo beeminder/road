@@ -435,7 +435,7 @@ function handleRoadSubmit() {
     submitButton.disabled = true
     submitButton.innerHTML = "Submitting..."
     postJSON("/submitroad/"+currentGoal, newRoad, function(resp) {
-      submitButton.innerHTML = "Submit Changes"
+      submitButton.innerHTML = "Submit"
       
       if (resp.error) {
         if (resp.error == "graph matrix can't get easier in akrasia horizon") {
